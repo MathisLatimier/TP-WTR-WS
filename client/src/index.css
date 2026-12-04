@@ -7,3 +7,9 @@ body {
 .error {
   color: #b91c1c;
 }
+.rooms {
+  display: flex;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+}

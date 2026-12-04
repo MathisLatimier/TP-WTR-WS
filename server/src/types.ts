@@ -21,9 +21,14 @@ export type Ack<T = null> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-export interface ClientToServerEvents {}
+export interface ClientToServerEvents {
+  "room:join": (room: string, ack: (res: Ack<string>) => void) => void;
+  "room:leave": (ack: (res: Ack) => void) => void;
+}
 
-export interface ServerToClientEvents {}
+export interface ServerToClientEvents {
+  "room:list": (rooms: string[]) => void;
+}
 
 export interface InterServerEvents {}
 

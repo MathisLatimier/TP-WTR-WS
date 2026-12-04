@@ -17,12 +17,15 @@ docker compose up --build -d
 | Événement | Sens | Données |
 |-----------|------|---------|
 | connexion `/` | client → serveur | `auth: { pseudo }`, refus par `connect_error` : `Pseudo absent`, `Pseudo vide` ou `Le pseudo "…" est déjà pris` |
+| `room:list` | serveur → client | `string[]` : les salles, envoyées à la connexion |
+| `room:join` | client → serveur | `room: string`, ack `{ ok: true, data: room }` ou `{ ok: false, error }` |
+| `room:leave` | client → serveur | aucune, ack `{ ok: true, data: null }` ou `{ ok: false, error }` |
 | connexion `/admin` | client → serveur | `auth: { token }` |
 
 ## Avancement
 
 - [x] F1 Pseudo contrôlé à la connexion
-- [ ] F2 3 salles, une seule à la fois
+- [x] F2 3 salles, une seule à la fois
 - [ ] F3 Liste des présents
 - [ ] F4 Espace animateur protégé par token
 - [ ] F5 Ouverture d'un sondage

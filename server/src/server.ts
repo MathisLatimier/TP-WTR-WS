@@ -55,8 +55,33 @@ io.on("connection", (socket) => {
   }
   console.log(`[participant] connexion ${pseudo} (${socket.id})`);
 
+  socket.emit("room:list", ROOMS);
+
+  socket.on("room:join", (room, ack) => {
+    const participant = participants.get(pseudo);
+    if (!participant) return ack({ ok: false, error: "Participant inconnu" });
+    if (!ROOMS.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
+    if (participant.room === room) return ack({ ok: false, error: "Vous êtes déjà dans cette salle" });
+
+    if (participant.room) socket.leave(participant.room);
+    socket.join(room);
+    participant.room = room;
+    ack({ ok: true, data: room });
+  });
+
+  socket.on("room:leave", (ack) => {
+    const participant = participants.get(pseudo);
+    if (!participant?.room) return ack({ ok: false, error: "Vous n'êtes dans aucune salle" });
+
+    socket.leave(participant.room);
+    participant.room = null;
+    ack({ ok: true, data: null });
+  });
+
   socket.on("disconnect", (reason) => {
     connected.delete(pseudo);
+    const participant = participants.get(pseudo);
+    if (participant) participant.room = null;
     console.log(`[participant] déconnexion ${pseudo} (${reason})`);
   });
 });
