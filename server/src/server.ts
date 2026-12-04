@@ -8,6 +8,7 @@ import type {
   Poll,
   PollInput,
   PollResults,
+  PrivateMessageInput,
   RoomStats,
   ServerToClientEvents,
   SocketData,
@@ -104,9 +105,11 @@ function sendMembers(room: string) {
 function roomStats(): RoomStats[] {
   return ROOMS.map((room) => {
     const openPoll = findOpenPoll(room);
+    const members = presentIn(room);
     return {
       room,
-      present: presentIn(room).length,
+      present: members.length,
+      members,
       voted: openPoll ? votes.filter((vote) => vote.pollId === openPoll.id).length : null,
     };
   });
@@ -244,6 +247,15 @@ function closePoll(poll: Poll): PollResults {
   return final;
 }
 
+function validatePrivateMessage(input: PrivateMessageInput): string | null {
+  if (!input) return "Message invalide";
+  if (typeof input.text !== "string" || input.text.trim() === "") return "Le message est vide";
+  if (!sockets.has(input.pseudo) || !participants.get(input.pseudo)?.room) {
+    return "Ce participant n'est présent dans aucune salle";
+  }
+  return null;
+}
+
 function sendPollList() {
   admin.emit("poll:list", polls.map(withResults));
   sendRoomStats();
@@ -290,6 +302,17 @@ admin.on("connection", (socket) => {
     const final = closePoll(poll);
     console.log(`[admin] sondage #${poll.id} clos dans ${room}`);
     ack({ ok: true, data: final });
+  });
+
+  socket.on("message:private", (input, ack) => {
+    const error = validatePrivateMessage(input);
+    if (error) return ack({ ok: false, error });
+
+    const socketId = sockets.get(input.pseudo);
+    if (!socketId) return ack({ ok: false, error: "Ce participant n'est présent dans aucune salle" });
+    io.to(socketId).emit("message:private", { text: input.text.trim() });
+    console.log(`[admin] message privé à ${input.pseudo}`);
+    ack({ ok: true, data: null });
   });
 });
 

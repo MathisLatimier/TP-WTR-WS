@@ -36,7 +36,13 @@ export type PollResults = {
 export type RoomStats = {
   room: string;
   present: number;
+  members: Participant["pseudo"][];
   voted: number | null;
+};
+
+export type PrivateMessageInput = {
+  pseudo: Participant["pseudo"];
+  text: string;
 };
 
 export interface ClientToServerEvents {
@@ -45,6 +51,7 @@ export interface ClientToServerEvents {
   "poll:vote": (input: VoteInput, ack: (res: Ack<Vote>) => void) => void;
   "poll:open": (input: PollInput, ack: (res: Ack<Poll>) => void) => void;
   "poll:close": (room: string, ack: (res: Ack<PollResults>) => void) => void;
+  "message:private": (input: PrivateMessageInput, ack: (res: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -57,6 +64,7 @@ export interface ServerToClientEvents {
   "poll:closed": (final: PollResults) => void;
   "poll:list": (polls: PollResults[]) => void;
   "room:stats": (stats: RoomStats[]) => void;
+  "message:private": (message: { text: string }) => void;
 }
 
 export interface InterServerEvents {}

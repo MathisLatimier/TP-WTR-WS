@@ -72,6 +72,25 @@ export default function Animateur() {
     });
   }
 
+  function sendPrivateMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const pseudo = String(formData.get("pseudo") ?? "");
+    const text = String(formData.get("text") ?? "");
+
+    socketRef.current?.emit("message:private", { pseudo, text }, (res) => {
+      if (res.ok) {
+        form.reset();
+        setMessage(`Message envoyé à ${pseudo}`);
+        setError(null);
+      } else {
+        setError(res.error);
+        setMessage(null);
+      }
+    });
+  }
+
   function closePoll(room: string) {
     socketRef.current?.emit("poll:close", room, (res) => {
       if (res.ok) {
@@ -143,6 +162,21 @@ export default function Animateur() {
           ))}
         </tbody>
       </table>
+
+      <h2>Message privé</h2>
+      <form onSubmit={sendPrivateMessage} className="poll-form">
+        <select name="pseudo">
+          {stats.map(({ room, members }) => (
+            <optgroup key={room} label={room}>
+              {members.map((member) => (
+                <option key={member} value={member}>{member}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+        <input name="text" placeholder="Message" autoComplete="off" />
+        <button type="submit">Envoyer</button>
+      </form>
 
       <h2>Sondages</h2>
       {polls.length === 0 ? (

@@ -22,6 +22,7 @@ export default function Participant() {
   const [members, setMembers] = useState<string[]>([]);
   const [poll, setPoll] = useState<PollResults | null>(null);
   const [myVote, setMyVote] = useState<Vote | null>(null);
+  const [privateMessages, setPrivateMessages] = useState<string[]>([]);
   const socketRef = useRef<ParticipantSocket | null>(null);
 
   useEffect(() => {
@@ -43,6 +44,9 @@ export default function Participant() {
     socket.on("room:restored", setCurrentRoom);
     socket.on("room:members", setMembers);
     socket.on("poll:voted", setMyVote);
+    socket.on("message:private", ({ text }) => {
+      setPrivateMessages((current) => [...current, text]);
+    });
     socket.on("poll:opened", setPoll);
     socket.on("poll:closed", setPoll);
     socket.on("poll:results", (current) => {
@@ -162,6 +166,16 @@ export default function Participant() {
             ))}
           </ul>
           {myVote?.pollId === poll.poll.id && <p className="success">Vous avez voté : {myVote.choice}</p>}
+        </>
+      )}
+      {privateMessages.length > 0 && (
+        <>
+          <h2>Messages de l'animateur</h2>
+          <ul>
+            {privateMessages.map((text, index) => (
+              <li key={index}>{text}</li>
+            ))}
+          </ul>
         </>
       )}
       {error && <p className="error">{error}</p>}
