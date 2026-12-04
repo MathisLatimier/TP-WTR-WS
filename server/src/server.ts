@@ -47,6 +47,13 @@ io.use((socket, next) => {
   next();
 });
 
+function sendMembers(room: string) {
+  const members = [...participants.values()]
+    .filter((participant) => participant.room === room)
+    .map((participant) => participant.pseudo);
+  io.to(room).emit("room:members", members);
+}
+
 io.on("connection", (socket) => {
   const { pseudo } = socket.data;
   connected.add(pseudo);
@@ -63,9 +70,12 @@ io.on("connection", (socket) => {
     if (!ROOMS.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
     if (participant.room === room) return ack({ ok: false, error: "Vous êtes déjà dans cette salle" });
 
-    if (participant.room) socket.leave(participant.room);
+    const previousRoom = participant.room;
+    if (previousRoom) socket.leave(previousRoom);
     socket.join(room);
     participant.room = room;
+    if (previousRoom) sendMembers(previousRoom);
+    sendMembers(room);
     ack({ ok: true, data: room });
   });
 
@@ -73,15 +83,21 @@ io.on("connection", (socket) => {
     const participant = participants.get(pseudo);
     if (!participant?.room) return ack({ ok: false, error: "Vous n'êtes dans aucune salle" });
 
-    socket.leave(participant.room);
+    const previousRoom = participant.room;
+    socket.leave(previousRoom);
     participant.room = null;
+    sendMembers(previousRoom);
     ack({ ok: true, data: null });
   });
 
   socket.on("disconnect", (reason) => {
     connected.delete(pseudo);
     const participant = participants.get(pseudo);
-    if (participant) participant.room = null;
+    if (participant?.room) {
+      const previousRoom = participant.room;
+      participant.room = null;
+      sendMembers(previousRoom);
+    }
     console.log(`[participant] déconnexion ${pseudo} (${reason})`);
   });
 });

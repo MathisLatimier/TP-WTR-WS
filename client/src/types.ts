@@ -11,4 +11,5 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   "room:list": (rooms: string[]) => void;
+  "room:members": (members: Participant["pseudo"][]) => void;
 }

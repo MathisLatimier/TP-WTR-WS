@@ -10,6 +10,7 @@ export default function Participant() {
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState<string[]>([]);
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
+  const [members, setMembers] = useState<string[]>([]);
   const socketRef = useRef<ParticipantSocket | null>(null);
 
   useEffect(() => {
@@ -24,12 +25,14 @@ export default function Participant() {
     socket.on("disconnect", () => {
       setConnected(false);
       setCurrentRoom(null);
+      setMembers([]);
     });
     socket.on("connect_error", (err) => {
       setError(err.message);
       setPseudo(null);
     });
     socket.on("room:list", setRooms);
+    socket.on("room:members", setMembers);
 
     return () => {
       socket.disconnect();
@@ -56,6 +59,7 @@ export default function Participant() {
     socketRef.current?.emit("room:leave", (res) => {
       if (res.ok) {
         setCurrentRoom(null);
+        setMembers([]);
         setError(null);
       } else {
         setError(res.error);
@@ -102,6 +106,16 @@ export default function Participant() {
         </p>
       ) : (
         <p>Choisissez une salle.</p>
+      )}
+      {currentRoom && (
+        <>
+          <h2>Présents ({members.length})</h2>
+          <ul>
+            {members.map((member) => (
+              <li key={member}>{member === pseudo.trim() ? <strong>{member} (vous)</strong> : member}</li>
+            ))}
+          </ul>
+        </>
       )}
       {error && <p className="error">{error}</p>}
     </main>
