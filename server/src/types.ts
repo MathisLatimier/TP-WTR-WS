@@ -33,6 +33,12 @@ export type PollResults = {
   remainingMs: number | null;
 };
 
+export type RoomStats = {
+  room: string;
+  present: number;
+  voted: number | null;
+};
+
 export interface ClientToServerEvents {
   "room:join": (room: string, ack: (res: Ack<string>) => void) => void;
   "room:leave": (ack: (res: Ack) => void) => void;
@@ -50,6 +56,7 @@ export interface ServerToClientEvents {
   "poll:results": (current: PollResults) => void;
   "poll:closed": (final: PollResults) => void;
   "poll:list": (polls: PollResults[]) => void;
+  "room:stats": (stats: RoomStats[]) => void;
 }
 
 export interface InterServerEvents {}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { io, type Socket } from "socket.io-client";
 import Countdown from "../components/Countdown.tsx";
-import type { ClientToServerEvents, PollResults, ServerToClientEvents } from "../types.ts";
+import type { ClientToServerEvents, PollResults, RoomStats, ServerToClientEvents } from "../types.ts";
 
 type AdminSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -14,6 +14,7 @@ export default function Animateur() {
   const [rooms, setRooms] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [polls, setPolls] = useState<PollResults[]>([]);
+  const [stats, setStats] = useState<RoomStats[]>([]);
   const socketRef = useRef<AdminSocket | null>(null);
 
   useEffect(() => {
@@ -32,6 +33,7 @@ export default function Animateur() {
     });
     socket.on("room:list", setRooms);
     socket.on("poll:list", setPolls);
+    socket.on("room:stats", setStats);
     socket.on("poll:results", (current) => {
       setPolls((list) => list.map((item) => (item.poll.id === current.poll.id ? current : item)));
     });
@@ -121,6 +123,26 @@ export default function Animateur() {
       </form>
       {message && <p className="success">{message}</p>}
       {error && <p className="error">{error}</p>}
+
+      <h2>Salles</h2>
+      <table className="stats">
+        <thead>
+          <tr>
+            <th>Salle</th>
+            <th>Présents</th>
+            <th>Ont voté</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stats.map(({ room, present, voted }) => (
+            <tr key={room}>
+              <td>{room}</td>
+              <td>{present}</td>
+              <td>{voted === null ? "aucun sondage ouvert" : voted}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <h2>Sondages</h2>
       {polls.length === 0 ? (

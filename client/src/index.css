@@ -25,3 +25,12 @@ body {
 .countdown {
   font-weight: bold;
 }
+.stats {
+  border-collapse: collapse;
+}
+.stats th,
+.stats td {
+  border: 1px solid #ccc;
+  padding: 4px 12px;
+  text-align: left;
+}

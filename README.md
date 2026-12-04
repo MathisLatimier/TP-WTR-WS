@@ -34,6 +34,7 @@ docker compose up --build -d
 | `poll:open` (`/admin`) | animateur → serveur | `{ room, question, choices, duration? }` (2 à 4 choix, durée facultative en secondes entre 5 et 3600 : le serveur clôt le sondage seul à la fin), ack `{ ok: true, data: Poll }` ou `{ ok: false, error }` : salle inconnue, question vide, nombre de choix, choix vide ou en double, durée invalide, sondage déjà ouvert dans la salle |
 | `poll:close` (`/admin`) | animateur → serveur | `room: string`, ack `{ ok: true, data: { poll, results } }` ou `{ ok: false, error }` : salle inconnue, aucun sondage ouvert |
 | `poll:list` (`/admin`) | serveur → animateur | `{ poll, results }[]` : tous les sondages, envoyés à la connexion et après chaque ouverture ou clôture |
+| `room:stats` (`/admin`) | serveur → animateur | `{ room, present, voted }[]` : pour chaque salle, les présents connectés et le nombre de votes au sondage ouvert (`null` sans sondage ouvert), envoyé à chaque arrivée, départ, vote, ouverture ou clôture |
 
 ## Avancement
 
@@ -49,5 +50,5 @@ docker compose up --build -d
 - [x] F10 Un vote par pseudo et par sondage
 - [x] B1 Reprise après coupure réseau
 - [x] B2 Durée du sondage
-- [ ] B3 Présents et votants par salle
+- [x] B3 Présents et votants par salle
 - [ ] B4 Message privé à un participant

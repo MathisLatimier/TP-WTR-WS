@@ -8,6 +8,7 @@ import type {
   Poll,
   PollInput,
   PollResults,
+  RoomStats,
   ServerToClientEvents,
   SocketData,
   Vote,
@@ -89,11 +90,30 @@ io.use((socket, next) => {
   next();
 });
 
-function sendMembers(room: string) {
-  const members = [...participants.values()]
+function presentIn(room: string) {
+  return [...participants.values()]
     .filter((participant) => participant.room === room && sockets.has(participant.pseudo))
     .map((participant) => participant.pseudo);
-  io.to(room).emit("room:members", members);
+}
+
+function sendMembers(room: string) {
+  io.to(room).emit("room:members", presentIn(room));
+  sendRoomStats();
+}
+
+function roomStats(): RoomStats[] {
+  return ROOMS.map((room) => {
+    const openPoll = findOpenPoll(room);
+    return {
+      room,
+      present: presentIn(room).length,
+      voted: openPoll ? votes.filter((vote) => vote.pollId === openPoll.id).length : null,
+    };
+  });
+}
+
+function sendRoomStats() {
+  admin.emit("room:stats", roomStats());
 }
 
 function sendRoomPoll(socket: ParticipantSocket, pseudo: Participant["pseudo"], room: string) {
@@ -168,6 +188,7 @@ io.on("connection", (socket) => {
     const current = withResults(poll);
     io.to(poll.room).emit("poll:results", current);
     admin.emit("poll:results", current);
+    sendRoomStats();
   });
 
   socket.on("disconnect", (reason) => {
@@ -225,6 +246,7 @@ function closePoll(poll: Poll): PollResults {
 
 function sendPollList() {
   admin.emit("poll:list", polls.map(withResults));
+  sendRoomStats();
 }
 
 admin.on("connection", (socket) => {
@@ -232,6 +254,7 @@ admin.on("connection", (socket) => {
 
   socket.emit("room:list", ROOMS);
   socket.emit("poll:list", polls.map(withResults));
+  socket.emit("room:stats", roomStats());
 
   socket.on("poll:open", (input, ack) => {
     const error = validatePoll(input);
