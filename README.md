@@ -21,14 +21,14 @@ docker compose up --build -d
 | `room:join` | client → serveur | `room: string`, ack `{ ok: true, data: room }` ou `{ ok: false, error }` |
 | `room:leave` | client → serveur | aucune, ack `{ ok: true, data: null }` ou `{ ok: false, error }` |
 | `room:members` | serveur → client | `string[]` : pseudos présents dans la salle, envoyé à la salle à chaque arrivée, départ ou déconnexion |
-| connexion `/admin` | client → serveur | `auth: { token }` |
+| connexion `/admin` | client → serveur | `auth: { token }`, comparé à la variable d'environnement `ADMIN_TOKEN`, refus par `connect_error` : `Token absent` ou `Token invalide` |
 
 ## Avancement
 
 - [x] F1 Pseudo contrôlé à la connexion
 - [x] F2 3 salles, une seule à la fois
 - [x] F3 Liste des présents
-- [ ] F4 Espace animateur protégé par token
+- [x] F4 Espace animateur protégé par token
 - [ ] F5 Ouverture d'un sondage
 - [ ] F6 Clôture d'un sondage
 - [ ] F7 Sondage reçu par la salle et les arrivants

@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import type { ClientToServerEvents, ServerToClientEvents } from "../types.ts";
+
+type AdminSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export default function Animateur() {
   const [token, setToken] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const socketRef = useRef<Socket | null>(null);
+  const socketRef = useRef<AdminSocket | null>(null);
 
   useEffect(() => {
-    if (!token) return;
-    const socket = io("/admin", { auth: { token } });
+    if (token === null) return;
+    const socket: AdminSocket = io("/admin", { auth: { token } });
     socketRef.current = socket;
 
     socket.on("connect", () => {
@@ -32,7 +35,7 @@ export default function Animateur() {
     setToken(String(formData.get("token") ?? ""));
   }
 
-  if (!token) {
+  if (token === null) {
     return (
       <main>
         <h1>Espace animateur</h1>

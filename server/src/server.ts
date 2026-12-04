@@ -103,6 +103,18 @@ io.on("connection", (socket) => {
 });
 
 const admin = io.of("/admin");
+
+admin.use((socket, next) => {
+  const token: unknown = socket.handshake.auth.token;
+  if (typeof token !== "string" || token === "") {
+    return next(new Error("Token absent"));
+  }
+  if (token !== ADMIN_TOKEN) {
+    return next(new Error("Token invalide"));
+  }
+  next();
+});
+
 admin.on("connection", (socket) => {
   console.log(`[admin] connexion ${socket.id}`);
 });
