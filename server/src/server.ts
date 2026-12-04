@@ -11,6 +11,7 @@ import type {
   ServerToClientEvents,
   SocketData,
   Vote,
+  VoteInput,
 } from "./types.ts";
 
 const PORT = Number(process.env.PORT) || 3001;
@@ -30,6 +31,17 @@ function findOpenPoll(room: string) {
 
 function findLastPoll(room: string) {
   return polls.findLast((poll) => poll.room === room);
+}
+
+function validateVote(pseudo: Participant["pseudo"], input: VoteInput): string | null {
+  if (!input) return "Vote invalide";
+  const poll = polls.find((candidate) => candidate.id === input.pollId);
+  if (!poll) return "Sondage inconnu";
+  if (!poll.open) return "Le sondage est clos";
+  if (participants.get(pseudo)?.room !== poll.room) return "Vous n'êtes pas dans la salle de ce sondage";
+  if (!poll.choices.includes(input.choice)) return "Choix inconnu";
+  if (votes.some((vote) => vote.pollId === poll.id && vote.pseudo === pseudo)) return "Vous avez déjà voté";
+  return null;
 }
 
 function withResults(poll: Poll): PollResults {
@@ -111,6 +123,22 @@ io.on("connection", (socket) => {
     participant.room = null;
     sendMembers(previousRoom);
     ack({ ok: true, data: null });
+  });
+
+  socket.on("poll:vote", (input, ack) => {
+    const error = validateVote(pseudo, input);
+    if (error) return ack({ ok: false, error });
+
+    const vote: Vote = { pollId: input.pollId, pseudo, choice: input.choice };
+    votes.push(vote);
+    console.log(`[participant] ${pseudo} vote "${vote.choice}" au sondage #${vote.pollId}`);
+    ack({ ok: true, data: vote });
+
+    const poll = polls.find((candidate) => candidate.id === vote.pollId);
+    if (!poll) return;
+    const current = withResults(poll);
+    io.to(poll.room).emit("poll:results", current);
+    admin.emit("poll:results", current);
   });
 
   socket.on("disconnect", (reason) => {

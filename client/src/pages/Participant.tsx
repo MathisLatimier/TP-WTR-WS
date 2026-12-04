@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, PollResults, ServerToClientEvents } from "../types.ts";
+import type { ClientToServerEvents, PollResults, ServerToClientEvents, Vote } from "../types.ts";
 
 type ParticipantSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -12,6 +12,7 @@ export default function Participant() {
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [members, setMembers] = useState<string[]>([]);
   const [poll, setPoll] = useState<PollResults | null>(null);
+  const [myVote, setMyVote] = useState<Vote | null>(null);
   const socketRef = useRef<ParticipantSocket | null>(null);
 
   useEffect(() => {
@@ -37,6 +38,9 @@ export default function Participant() {
     socket.on("room:members", setMembers);
     socket.on("poll:opened", setPoll);
     socket.on("poll:closed", setPoll);
+    socket.on("poll:results", (current) => {
+      setPoll((shown) => (shown?.poll.id === current.poll.id ? current : shown));
+    });
 
     return () => {
       socket.disconnect();
@@ -53,6 +57,18 @@ export default function Participant() {
     socketRef.current?.emit("room:join", room, (res) => {
       if (res.ok) {
         setCurrentRoom(res.data);
+        setError(null);
+      } else {
+        setError(res.error);
+      }
+    });
+  }
+
+  function vote(choice: string) {
+    if (!poll) return;
+    socketRef.current?.emit("poll:vote", { pollId: poll.poll.id, choice }, (res) => {
+      if (res.ok) {
+        setMyVote(res.data);
         setError(null);
       } else {
         setError(res.error);
@@ -129,9 +145,15 @@ export default function Participant() {
           <p>{poll.poll.question}</p>
           <ul>
             {poll.poll.choices.map((choice) => (
-              <li key={choice}>{choice} : {poll.results[choice] ?? 0}</li>
+              <li key={choice}>
+                {poll.poll.open && myVote?.pollId !== poll.poll.id && (
+                  <button type="button" onClick={() => vote(choice)}>Voter</button>
+                )}{" "}
+                {choice} : {poll.results[choice] ?? 0}
+              </li>
             ))}
           </ul>
+          {myVote?.pollId === poll.poll.id && <p className="success">Vous avez voté : {myVote.choice}</p>}
         </>
       )}
       {error && <p className="error">{error}</p>}

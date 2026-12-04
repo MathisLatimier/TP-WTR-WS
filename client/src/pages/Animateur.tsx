@@ -31,6 +31,9 @@ export default function Animateur() {
     });
     socket.on("room:list", setRooms);
     socket.on("poll:list", setPolls);
+    socket.on("poll:results", (current) => {
+      setPolls((list) => list.map((item) => (item.poll.id === current.poll.id ? current : item)));
+    });
 
     return () => {
       socket.disconnect();
