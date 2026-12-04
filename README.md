@@ -1,6 +1,6 @@
 # TP noté 2 : sondages en direct
 
-Dépôt Git : TODO
+Dépôt Git : https://github.com/MathisLatimier/TP-WTR-WS
 
 ## Lancement
 
