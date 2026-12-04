@@ -16,12 +16,14 @@ docker compose up --build -d
 
 | Événement | Sens | Données |
 |-----------|------|---------|
-| connexion `/` | client → serveur | `auth: { pseudo }`, refus par `connect_error` : `Pseudo absent`, `Pseudo vide` ou `Le pseudo "…" est déjà pris` |
+| connexion `/` | client → serveur | `auth: { pseudo, session }` (`session` : identifiant aléatoire gardé dans `sessionStorage`, permet de reprendre son pseudo après une coupure), refus par `connect_error` : `Pseudo absent`, `Pseudo vide` ou `Le pseudo "…" est déjà pris` |
 | `room:list` | serveur → client | `string[]` : les salles, envoyées à la connexion |
 | `room:join` | client → serveur | `room: string`, ack `{ ok: true, data: room }` ou `{ ok: false, error }` |
 | `room:leave` | client → serveur | aucune, ack `{ ok: true, data: null }` ou `{ ok: false, error }` |
 | `poll:vote` | client → serveur | `{ pollId, choice }`, ack `{ ok: true, data: Vote }` ou `{ ok: false, error }` : sondage inconnu, sondage clos, hors de la salle, choix inconnu, déjà voté |
+| `room:restored` | serveur → client | `string` : la salle où le participant est remis automatiquement après une reconnexion |
 | `room:members` | serveur → client | `string[]` : pseudos présents dans la salle, envoyé à la salle à chaque arrivée, départ ou déconnexion |
+| `poll:voted` | serveur → client | `Vote` : le vote du participant pour le sondage de la salle, renvoyé quand il rejoint la salle ou se reconnecte |
 | `poll:opened` | serveur → salle | `{ poll, results }` : sondage ouvert avec les résultats actuels, envoyé à la salle à l'ouverture, et à un arrivant si un sondage est ouvert |
 | `poll:results` | serveur → salle et animateur | `{ poll, results }` : résultats à jour, envoyés après chaque vote accepté à la salle du sondage et au namespace `/admin` |
 | `poll:closed` | serveur → salle | `{ poll, results }` : résultats finaux, envoyés à la salle à la clôture, et à un arrivant si le dernier sondage de la salle est clos |
@@ -43,7 +45,7 @@ docker compose up --build -d
 - [x] F8 Vote validé avec réponse directe
 - [x] F9 Résultats en direct
 - [x] F10 Un vote par pseudo et par sondage
-- [ ] B1 Reprise après coupure réseau
+- [x] B1 Reprise après coupure réseau
 - [ ] B2 Durée du sondage
 - [ ] B3 Présents et votants par salle
 - [ ] B4 Message privé à un participant

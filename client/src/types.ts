@@ -23,7 +23,9 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   "room:list": (rooms: string[]) => void;
+  "room:restored": (room: string) => void;
   "room:members": (members: Participant["pseudo"][]) => void;
+  "poll:voted": (vote: Vote) => void;
   "poll:opened": (current: PollResults) => void;
   "poll:results": (current: PollResults) => void;
   "poll:closed": (final: PollResults) => void;

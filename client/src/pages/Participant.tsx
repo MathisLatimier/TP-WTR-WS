@@ -4,6 +4,14 @@ import type { ClientToServerEvents, PollResults, ServerToClientEvents, Vote } fr
 
 type ParticipantSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
+function getSession() {
+  const saved = sessionStorage.getItem("session");
+  if (saved) return saved;
+  const session = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  sessionStorage.setItem("session", session);
+  return session;
+}
+
 export default function Participant() {
   const [pseudo, setPseudo] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
@@ -17,25 +25,23 @@ export default function Participant() {
 
   useEffect(() => {
     if (pseudo === null) return;
-    const socket: ParticipantSocket = io({ auth: { pseudo } });
+    const socket: ParticipantSocket = io({ auth: { pseudo, session: getSession() } });
     socketRef.current = socket;
 
     socket.on("connect", () => {
       setConnected(true);
       setError(null);
     });
-    socket.on("disconnect", () => {
-      setConnected(false);
-      setCurrentRoom(null);
-      setMembers([]);
-      setPoll(null);
-    });
+    socket.on("disconnect", () => setConnected(false));
     socket.on("connect_error", (err) => {
+      if (socket.active) return;
       setError(err.message);
       setPseudo(null);
     });
     socket.on("room:list", setRooms);
+    socket.on("room:restored", setCurrentRoom);
     socket.on("room:members", setMembers);
+    socket.on("poll:voted", setMyVote);
     socket.on("poll:opened", setPoll);
     socket.on("poll:closed", setPoll);
     socket.on("poll:results", (current) => {
@@ -105,7 +111,7 @@ export default function Participant() {
   return (
     <main>
       <h1>Bonjour {pseudo}</h1>
-      <p>Socket : {connected ? "connecté" : "déconnecté"}</p>
+      <p>Socket : {connected ? "connecté" : "connexion perdue, reconnexion…"}</p>
 
       <h2>Salles</h2>
       <ul className="rooms">

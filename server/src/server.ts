@@ -1,6 +1,6 @@
 import express from "express";
 import { createServer } from "node:http";
-import { Server } from "socket.io";
+import { Server, type Socket } from "socket.io";
 import type {
   ClientToServerEvents,
   InterServerEvents,
@@ -20,7 +20,8 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN ?? "";
 const ROOMS = ["Salle A", "Salle B", "Salle C"];
 
 const participants = new Map<Participant["pseudo"], Participant>();
-const connected = new Set<Participant["pseudo"]>();
+const sockets = new Map<Participant["pseudo"], string>();
+const sessions = new Map<Participant["pseudo"], string>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
@@ -62,8 +63,11 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEve
   cors: { origin: "*" },
 });
 
+type ParticipantSocket = Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>;
+
 io.use((socket, next) => {
   const pseudo: unknown = socket.handshake.auth.pseudo;
+  const session: unknown = socket.handshake.auth.session;
   if (typeof pseudo !== "string") {
     return next(new Error("Pseudo absent"));
   }
@@ -71,29 +75,52 @@ io.use((socket, next) => {
   if (trimmed === "") {
     return next(new Error("Pseudo vide"));
   }
-  if (connected.has(trimmed)) {
+  const sameSession = typeof session === "string" && session !== "" && sessions.get(trimmed) === session;
+  if (sockets.has(trimmed) && !sameSession) {
     return next(new Error(`Le pseudo "${trimmed}" est déjà pris`));
   }
   socket.data.pseudo = trimmed;
+  socket.data.session = typeof session === "string" ? session : "";
   next();
 });
 
 function sendMembers(room: string) {
   const members = [...participants.values()]
-    .filter((participant) => participant.room === room)
+    .filter((participant) => participant.room === room && sockets.has(participant.pseudo))
     .map((participant) => participant.pseudo);
   io.to(room).emit("room:members", members);
 }
 
+function sendRoomPoll(socket: ParticipantSocket, pseudo: Participant["pseudo"], room: string) {
+  const lastPoll = findLastPoll(room);
+  if (!lastPoll) return;
+  socket.emit(lastPoll.open ? "poll:opened" : "poll:closed", withResults(lastPoll));
+  const myVote = votes.find((vote) => vote.pollId === lastPoll.id && vote.pseudo === pseudo);
+  if (myVote) socket.emit("poll:voted", myVote);
+}
+
 io.on("connection", (socket) => {
-  const { pseudo } = socket.data;
-  connected.add(pseudo);
-  if (!participants.has(pseudo)) {
-    participants.set(pseudo, { pseudo, room: null });
+  const { pseudo, session } = socket.data;
+  const previousSocketId = sockets.get(pseudo);
+  sockets.set(pseudo, socket.id);
+  sessions.set(pseudo, session);
+  if (previousSocketId) io.sockets.sockets.get(previousSocketId)?.disconnect(true);
+
+  let participant = participants.get(pseudo);
+  if (!participant) {
+    participant = { pseudo, room: null };
+    participants.set(pseudo, participant);
   }
   console.log(`[participant] connexion ${pseudo} (${socket.id})`);
 
   socket.emit("room:list", ROOMS);
+
+  if (participant.room) {
+    socket.join(participant.room);
+    socket.emit("room:restored", participant.room);
+    sendMembers(participant.room);
+    sendRoomPoll(socket, pseudo, participant.room);
+  }
 
   socket.on("room:join", (room, ack) => {
     const participant = participants.get(pseudo);
@@ -108,10 +135,7 @@ io.on("connection", (socket) => {
     if (previousRoom) sendMembers(previousRoom);
     sendMembers(room);
     ack({ ok: true, data: room });
-
-    const lastPoll = findLastPoll(room);
-    if (lastPoll?.open) socket.emit("poll:opened", withResults(lastPoll));
-    else if (lastPoll) socket.emit("poll:closed", withResults(lastPoll));
+    sendRoomPoll(socket, pseudo, room);
   });
 
   socket.on("room:leave", (ack) => {
@@ -142,14 +166,11 @@ io.on("connection", (socket) => {
   });
 
   socket.on("disconnect", (reason) => {
-    connected.delete(pseudo);
-    const participant = participants.get(pseudo);
-    if (participant?.room) {
-      const previousRoom = participant.room;
-      participant.room = null;
-      sendMembers(previousRoom);
-    }
     console.log(`[participant] déconnexion ${pseudo} (${reason})`);
+    if (sockets.get(pseudo) !== socket.id) return;
+    sockets.delete(pseudo);
+    const room = participants.get(pseudo)?.room;
+    if (room) sendMembers(room);
   });
 });
 
