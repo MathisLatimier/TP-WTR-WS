@@ -6,6 +6,7 @@ import type {
   InterServerEvents,
   Participant,
   Poll,
+  PollInput,
   ServerToClientEvents,
   SocketData,
   Vote,
@@ -20,6 +21,7 @@ const participants = new Map<Participant["pseudo"], Participant>();
 const connected = new Set<Participant["pseudo"]>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
+let nextPollId = 1;
 
 const app = express();
 app.get("/health", (_req, res) => {
@@ -115,8 +117,44 @@ admin.use((socket, next) => {
   next();
 });
 
+function findOpenPoll(room: string) {
+  return polls.find((poll) => poll.room === room && poll.open);
+}
+
+function validatePoll(input: PollInput): string | null {
+  if (!input) return "Sondage invalide";
+  if (!ROOMS.includes(input.room)) return "Salle inconnue";
+  if (typeof input.question !== "string" || input.question.trim() === "") return "La question est vide";
+  if (!Array.isArray(input.choices) || input.choices.length < 2 || input.choices.length > 4) {
+    return "Il faut entre 2 et 4 choix";
+  }
+  const choices = input.choices.map((choice) => (typeof choice === "string" ? choice.trim() : ""));
+  if (choices.includes("")) return "Un choix est vide";
+  if (new Set(choices).size !== choices.length) return "Les choix doivent être différents";
+  if (findOpenPoll(input.room)) return `Un sondage est déjà ouvert dans ${input.room}`;
+  return null;
+}
+
 admin.on("connection", (socket) => {
   console.log(`[admin] connexion ${socket.id}`);
+
+  socket.emit("room:list", ROOMS);
+
+  socket.on("poll:open", (input, ack) => {
+    const error = validatePoll(input);
+    if (error) return ack({ ok: false, error });
+
+    const poll: Poll = {
+      id: nextPollId++,
+      room: input.room,
+      question: input.question.trim(),
+      choices: input.choices.map((choice) => choice.trim()),
+      open: true,
+    };
+    polls.push(poll);
+    console.log(`[admin] sondage #${poll.id} ouvert dans ${poll.room}`);
+    ack({ ok: true, data: poll });
+  });
 });
 
 httpServer.listen(PORT, () => {

@@ -13,3 +13,12 @@ body {
   list-style: none;
   padding: 0;
 }
+.success {
+  color: #15803d;
+}
+.poll-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 400px;
+}
