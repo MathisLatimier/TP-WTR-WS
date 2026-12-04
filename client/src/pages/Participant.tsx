@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, ServerToClientEvents } from "../types.ts";
+import type { ClientToServerEvents, PollResults, ServerToClientEvents } from "../types.ts";
 
 type ParticipantSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -11,6 +11,7 @@ export default function Participant() {
   const [rooms, setRooms] = useState<string[]>([]);
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [members, setMembers] = useState<string[]>([]);
+  const [finalResults, setFinalResults] = useState<PollResults | null>(null);
   const socketRef = useRef<ParticipantSocket | null>(null);
 
   useEffect(() => {
@@ -26,6 +27,7 @@ export default function Participant() {
       setConnected(false);
       setCurrentRoom(null);
       setMembers([]);
+      setFinalResults(null);
     });
     socket.on("connect_error", (err) => {
       setError(err.message);
@@ -33,6 +35,7 @@ export default function Participant() {
     });
     socket.on("room:list", setRooms);
     socket.on("room:members", setMembers);
+    socket.on("poll:closed", setFinalResults);
 
     return () => {
       socket.disconnect();
@@ -45,6 +48,7 @@ export default function Participant() {
   }
 
   function joinRoom(room: string) {
+    setFinalResults(null);
     socketRef.current?.emit("room:join", room, (res) => {
       if (res.ok) {
         setCurrentRoom(res.data);
@@ -60,6 +64,7 @@ export default function Participant() {
       if (res.ok) {
         setCurrentRoom(null);
         setMembers([]);
+        setFinalResults(null);
         setError(null);
       } else {
         setError(res.error);
@@ -113,6 +118,17 @@ export default function Participant() {
           <ul>
             {members.map((member) => (
               <li key={member}>{member === pseudo.trim() ? <strong>{member} (vous)</strong> : member}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {currentRoom && finalResults && (
+        <>
+          <h2>Résultats finaux</h2>
+          <p>{finalResults.poll.question}</p>
+          <ul>
+            {finalResults.poll.choices.map((choice) => (
+              <li key={choice}>{choice} : {finalResults.results[choice] ?? 0}</li>
             ))}
           </ul>
         </>

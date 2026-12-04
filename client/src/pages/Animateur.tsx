@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { io, type Socket } from "socket.io-client";
-import type { ClientToServerEvents, Poll, ServerToClientEvents } from "../types.ts";
+import type { ClientToServerEvents, PollResults, ServerToClientEvents } from "../types.ts";
 
 type AdminSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -12,7 +12,7 @@ export default function Animateur() {
   const [error, setError] = useState<string | null>(null);
   const [rooms, setRooms] = useState<string[]>([]);
   const [message, setMessage] = useState<string | null>(null);
-  const [polls, setPolls] = useState<Poll[]>([]);
+  const [polls, setPolls] = useState<PollResults[]>([]);
   const socketRef = useRef<AdminSocket | null>(null);
 
   useEffect(() => {
@@ -30,6 +30,7 @@ export default function Animateur() {
       setToken(null);
     });
     socket.on("room:list", setRooms);
+    socket.on("poll:list", setPolls);
 
     return () => {
       socket.disconnect();
@@ -54,8 +55,19 @@ export default function Animateur() {
     socketRef.current?.emit("poll:open", { room, question, choices }, (res) => {
       if (res.ok) {
         form.reset();
-        setPolls((current) => [...current, res.data]);
         setMessage(`Sondage #${res.data.id} ouvert dans ${res.data.room}`);
+        setError(null);
+      } else {
+        setError(res.error);
+        setMessage(null);
+      }
+    });
+  }
+
+  function closePoll(room: string) {
+    socketRef.current?.emit("poll:close", room, (res) => {
+      if (res.ok) {
+        setMessage(`Sondage #${res.data.poll.id} clos dans ${res.data.poll.room}`);
         setError(null);
       } else {
         setError(res.error);
@@ -103,14 +115,26 @@ export default function Animateur() {
       {message && <p className="success">{message}</p>}
       {error && <p className="error">{error}</p>}
 
-      <h2>Sondages ouverts</h2>
+      <h2>Sondages</h2>
       {polls.length === 0 ? (
         <p>Aucun sondage.</p>
       ) : (
-        <ul>
-          {polls.map((poll) => (
+        <ul className="polls">
+          {polls.map(({ poll, results }) => (
             <li key={poll.id}>
-              #{poll.id} {poll.room} : {poll.question} ({poll.choices.join(", ")})
+              <p>
+                <strong>#{poll.id} {poll.room}</strong> : {poll.question}{" "}
+                {poll.open ? (
+                  <button type="button" onClick={() => closePoll(poll.room)}>Clore</button>
+                ) : (
+                  <em>clos</em>
+                )}
+              </p>
+              <ul>
+                {poll.choices.map((choice) => (
+                  <li key={choice}>{choice} : {results[choice] ?? 0}</li>
+                ))}
+              </ul>
             </li>
           ))}
         </ul>

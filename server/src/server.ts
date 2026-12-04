@@ -7,6 +7,7 @@ import type {
   Participant,
   Poll,
   PollInput,
+  PollResults,
   ServerToClientEvents,
   SocketData,
   Vote,
@@ -22,6 +23,22 @@ const connected = new Set<Participant["pseudo"]>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
+
+function findOpenPoll(room: string) {
+  return polls.find((poll) => poll.room === room && poll.open);
+}
+
+function findLastPoll(room: string) {
+  return polls.findLast((poll) => poll.room === room);
+}
+
+function withResults(poll: Poll): PollResults {
+  const results: PollResults["results"] = {};
+  for (const choice of poll.choices) {
+    results[choice] = votes.filter((vote) => vote.pollId === poll.id && vote.choice === choice).length;
+  }
+  return { poll, results };
+}
 
 const app = express();
 app.get("/health", (_req, res) => {
@@ -79,6 +96,9 @@ io.on("connection", (socket) => {
     if (previousRoom) sendMembers(previousRoom);
     sendMembers(room);
     ack({ ok: true, data: room });
+
+    const lastPoll = findLastPoll(room);
+    if (lastPoll && !lastPoll.open) socket.emit("poll:closed", withResults(lastPoll));
   });
 
   socket.on("room:leave", (ack) => {
@@ -117,10 +137,6 @@ admin.use((socket, next) => {
   next();
 });
 
-function findOpenPoll(room: string) {
-  return polls.find((poll) => poll.room === room && poll.open);
-}
-
 function validatePoll(input: PollInput): string | null {
   if (!input) return "Sondage invalide";
   if (!ROOMS.includes(input.room)) return "Salle inconnue";
@@ -135,10 +151,15 @@ function validatePoll(input: PollInput): string | null {
   return null;
 }
 
+function sendPollList() {
+  admin.emit("poll:list", polls.map(withResults));
+}
+
 admin.on("connection", (socket) => {
   console.log(`[admin] connexion ${socket.id}`);
 
   socket.emit("room:list", ROOMS);
+  socket.emit("poll:list", polls.map(withResults));
 
   socket.on("poll:open", (input, ack) => {
     const error = validatePoll(input);
@@ -154,6 +175,20 @@ admin.on("connection", (socket) => {
     polls.push(poll);
     console.log(`[admin] sondage #${poll.id} ouvert dans ${poll.room}`);
     ack({ ok: true, data: poll });
+    sendPollList();
+  });
+
+  socket.on("poll:close", (room, ack) => {
+    if (!ROOMS.includes(room)) return ack({ ok: false, error: "Salle inconnue" });
+    const poll = findOpenPoll(room);
+    if (!poll) return ack({ ok: false, error: `Aucun sondage ouvert dans ${room}` });
+
+    poll.open = false;
+    const final = withResults(poll);
+    io.to(room).emit("poll:closed", final);
+    console.log(`[admin] sondage #${poll.id} clos dans ${room}`);
+    ack({ ok: true, data: final });
+    sendPollList();
   });
 });
 

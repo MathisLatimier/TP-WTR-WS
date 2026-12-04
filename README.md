@@ -21,9 +21,12 @@ docker compose up --build -d
 | `room:join` | client → serveur | `room: string`, ack `{ ok: true, data: room }` ou `{ ok: false, error }` |
 | `room:leave` | client → serveur | aucune, ack `{ ok: true, data: null }` ou `{ ok: false, error }` |
 | `room:members` | serveur → client | `string[]` : pseudos présents dans la salle, envoyé à la salle à chaque arrivée, départ ou déconnexion |
+| `poll:closed` | serveur → salle | `{ poll, results }` : résultats finaux, envoyés à la salle à la clôture, et à un arrivant si le dernier sondage de la salle est clos |
 | connexion `/admin` | client → serveur | `auth: { token }`, comparé à la variable d'environnement `ADMIN_TOKEN`, refus par `connect_error` : `Token absent` ou `Token invalide` |
 | `room:list` (`/admin`) | serveur → animateur | `string[]` : les salles, envoyées à la connexion |
 | `poll:open` (`/admin`) | animateur → serveur | `{ room, question, choices }` (2 à 4 choix), ack `{ ok: true, data: Poll }` ou `{ ok: false, error }` : salle inconnue, question vide, nombre de choix, choix vide ou en double, sondage déjà ouvert dans la salle |
+| `poll:close` (`/admin`) | animateur → serveur | `room: string`, ack `{ ok: true, data: { poll, results } }` ou `{ ok: false, error }` : salle inconnue, aucun sondage ouvert |
+| `poll:list` (`/admin`) | serveur → animateur | `{ poll, results }[]` : tous les sondages, envoyés à la connexion et après chaque ouverture ou clôture |
 
 ## Avancement
 
@@ -32,7 +35,7 @@ docker compose up --build -d
 - [x] F3 Liste des présents
 - [x] F4 Espace animateur protégé par token
 - [x] F5 Ouverture d'un sondage
-- [ ] F6 Clôture d'un sondage
+- [x] F6 Clôture d'un sondage
 - [ ] F7 Sondage reçu par la salle et les arrivants
 - [ ] F8 Vote validé avec réponse directe
 - [ ] F9 Résultats en direct
