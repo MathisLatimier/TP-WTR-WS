@@ -1,0 +1,19 @@
+services:
+  server:
+    build: ./server
+    environment:
+      PORT: 3001
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-animateur-secret}
+    ports:
+      - "3001:3001"
+    restart: unless-stopped
+
+  client:
+    build: ./client
+    environment:
+      SERVER_URL: http://server:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - server
+    restart: unless-stopped

@@ -1,0 +1,9 @@
+body {
+  font-family: system-ui, sans-serif;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px;
+}
+.error {
+  color: #b91c1c;
+}

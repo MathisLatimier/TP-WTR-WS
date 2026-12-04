@@ -1,0 +1,37 @@
+# TP noté 2 : sondages en direct
+
+Dépôt Git : TODO
+
+## Lancement
+
+```bash
+docker compose up --build -d
+```
+
+- Participants : http://localhost:3000
+- Animateur : http://localhost:3000/animateur
+- Token animateur : `animateur-secret`
+
+## Événements socket.io
+
+| Événement | Sens | Données |
+|-----------|------|---------|
+| connexion `/` | client → serveur | `auth: { pseudo }` |
+| connexion `/admin` | client → serveur | `auth: { token }` |
+
+## Avancement
+
+- [ ] F1 Pseudo contrôlé à la connexion
+- [ ] F2 3 salles, une seule à la fois
+- [ ] F3 Liste des présents
+- [ ] F4 Espace animateur protégé par token
+- [ ] F5 Ouverture d'un sondage
+- [ ] F6 Clôture d'un sondage
+- [ ] F7 Sondage reçu par la salle et les arrivants
+- [ ] F8 Vote validé avec réponse directe
+- [ ] F9 Résultats en direct
+- [ ] F10 Un vote par pseudo et par sondage
+- [ ] B1 Reprise après coupure réseau
+- [ ] B2 Durée du sondage
+- [ ] B3 Présents et votants par salle
+- [ ] B4 Message privé à un participant
