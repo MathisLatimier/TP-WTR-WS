@@ -98,7 +98,8 @@ io.on("connection", (socket) => {
     ack({ ok: true, data: room });
 
     const lastPoll = findLastPoll(room);
-    if (lastPoll && !lastPoll.open) socket.emit("poll:closed", withResults(lastPoll));
+    if (lastPoll?.open) socket.emit("poll:opened", withResults(lastPoll));
+    else if (lastPoll) socket.emit("poll:closed", withResults(lastPoll));
   });
 
   socket.on("room:leave", (ack) => {
@@ -173,6 +174,7 @@ admin.on("connection", (socket) => {
       open: true,
     };
     polls.push(poll);
+    io.to(poll.room).emit("poll:opened", withResults(poll));
     console.log(`[admin] sondage #${poll.id} ouvert dans ${poll.room}`);
     ack({ ok: true, data: poll });
     sendPollList();

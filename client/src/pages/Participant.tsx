@@ -11,7 +11,7 @@ export default function Participant() {
   const [rooms, setRooms] = useState<string[]>([]);
   const [currentRoom, setCurrentRoom] = useState<string | null>(null);
   const [members, setMembers] = useState<string[]>([]);
-  const [finalResults, setFinalResults] = useState<PollResults | null>(null);
+  const [poll, setPoll] = useState<PollResults | null>(null);
   const socketRef = useRef<ParticipantSocket | null>(null);
 
   useEffect(() => {
@@ -27,7 +27,7 @@ export default function Participant() {
       setConnected(false);
       setCurrentRoom(null);
       setMembers([]);
-      setFinalResults(null);
+      setPoll(null);
     });
     socket.on("connect_error", (err) => {
       setError(err.message);
@@ -35,7 +35,8 @@ export default function Participant() {
     });
     socket.on("room:list", setRooms);
     socket.on("room:members", setMembers);
-    socket.on("poll:closed", setFinalResults);
+    socket.on("poll:opened", setPoll);
+    socket.on("poll:closed", setPoll);
 
     return () => {
       socket.disconnect();
@@ -48,7 +49,7 @@ export default function Participant() {
   }
 
   function joinRoom(room: string) {
-    setFinalResults(null);
+    setPoll(null);
     socketRef.current?.emit("room:join", room, (res) => {
       if (res.ok) {
         setCurrentRoom(res.data);
@@ -64,7 +65,7 @@ export default function Participant() {
       if (res.ok) {
         setCurrentRoom(null);
         setMembers([]);
-        setFinalResults(null);
+        setPoll(null);
         setError(null);
       } else {
         setError(res.error);
@@ -122,13 +123,13 @@ export default function Participant() {
           </ul>
         </>
       )}
-      {currentRoom && finalResults && (
+      {currentRoom && poll && (
         <>
-          <h2>Résultats finaux</h2>
-          <p>{finalResults.poll.question}</p>
+          <h2>{poll.poll.open ? "Sondage en cours" : "Résultats finaux"}</h2>
+          <p>{poll.poll.question}</p>
           <ul>
-            {finalResults.poll.choices.map((choice) => (
-              <li key={choice}>{choice} : {finalResults.results[choice] ?? 0}</li>
+            {poll.poll.choices.map((choice) => (
+              <li key={choice}>{choice} : {poll.results[choice] ?? 0}</li>
             ))}
           </ul>
         </>
