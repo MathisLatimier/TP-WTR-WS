@@ -25,6 +25,9 @@ const sessions = new Map<Participant["pseudo"], string>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 let nextPollId = 1;
+const deadlines = new Map<Poll["id"], { endsAt: number; timer: NodeJS.Timeout }>();
+const MIN_DURATION = 5;
+const MAX_DURATION = 3600;
 
 function findOpenPoll(room: string) {
   return polls.find((poll) => poll.room === room && poll.open);
@@ -50,7 +53,9 @@ function withResults(poll: Poll): PollResults {
   for (const choice of poll.choices) {
     results[choice] = votes.filter((vote) => vote.pollId === poll.id && vote.choice === choice).length;
   }
-  return { poll, results };
+  const deadline = poll.open ? deadlines.get(poll.id) : undefined;
+  const remainingMs = deadline ? Math.max(0, deadline.endsAt - Date.now()) : null;
+  return { poll, results, remainingMs };
 }
 
 const app = express();
@@ -197,8 +202,25 @@ function validatePoll(input: PollInput): string | null {
   const choices = input.choices.map((choice) => (typeof choice === "string" ? choice.trim() : ""));
   if (choices.includes("")) return "Un choix est vide";
   if (new Set(choices).size !== choices.length) return "Les choix doivent être différents";
+  if (input.duration !== undefined) {
+    const { duration } = input;
+    if (typeof duration !== "number" || !Number.isInteger(duration) || duration < MIN_DURATION || duration > MAX_DURATION) {
+      return `La durée doit être un nombre entier de secondes entre ${MIN_DURATION} et ${MAX_DURATION}`;
+    }
+  }
   if (findOpenPoll(input.room)) return `Un sondage est déjà ouvert dans ${input.room}`;
   return null;
+}
+
+function closePoll(poll: Poll): PollResults {
+  poll.open = false;
+  const deadline = deadlines.get(poll.id);
+  if (deadline) clearTimeout(deadline.timer);
+  deadlines.delete(poll.id);
+  const final = withResults(poll);
+  io.to(poll.room).emit("poll:closed", final);
+  sendPollList();
+  return final;
 }
 
 function sendPollList() {
@@ -223,6 +245,14 @@ admin.on("connection", (socket) => {
       open: true,
     };
     polls.push(poll);
+    if (input.duration !== undefined) {
+      const durationMs = input.duration * 1000;
+      const timer = setTimeout(() => {
+        closePoll(poll);
+        console.log(`[auto] sondage #${poll.id} clos à la fin de sa durée`);
+      }, durationMs);
+      deadlines.set(poll.id, { endsAt: Date.now() + durationMs, timer });
+    }
     io.to(poll.room).emit("poll:opened", withResults(poll));
     console.log(`[admin] sondage #${poll.id} ouvert dans ${poll.room}`);
     ack({ ok: true, data: poll });
@@ -234,12 +264,9 @@ admin.on("connection", (socket) => {
     const poll = findOpenPoll(room);
     if (!poll) return ack({ ok: false, error: `Aucun sondage ouvert dans ${room}` });
 
-    poll.open = false;
-    const final = withResults(poll);
-    io.to(room).emit("poll:closed", final);
+    const final = closePoll(poll);
     console.log(`[admin] sondage #${poll.id} clos dans ${room}`);
     ack({ ok: true, data: final });
-    sendPollList();
   });
 });
 

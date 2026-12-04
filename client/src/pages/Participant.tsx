@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { io, type Socket } from "socket.io-client";
+import Countdown from "../components/Countdown.tsx";
 import type { ClientToServerEvents, PollResults, ServerToClientEvents, Vote } from "../types.ts";
 
 type ParticipantSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -149,6 +150,7 @@ export default function Participant() {
         <>
           <h2>{poll.poll.open ? "Sondage en cours" : "Résultats finaux"}</h2>
           <p>{poll.poll.question}</p>
+          {poll.poll.open && poll.remainingMs !== null && <Countdown remainingMs={poll.remainingMs} />}
           <ul>
             {poll.poll.choices.map((choice) => (
               <li key={choice}>

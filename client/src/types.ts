@@ -4,13 +4,16 @@ export type Vote = { pollId: Poll["id"]; pseudo: Participant["pseudo"]; choice: 
 
 export type Ack<T = null> = { ok: true; data: T } | { ok: false; error: string };
 
-export type PollInput = Pick<Poll, "room" | "question" | "choices">;
+export type PollInput = Pick<Poll, "room" | "question" | "choices"> & {
+  duration?: number;
+};
 
 export type VoteInput = Omit<Vote, "pseudo">;
 
 export type PollResults = {
   poll: Poll;
   results: Record<Vote["choice"], number>;
+  remainingMs: number | null;
 };
 
 export interface ClientToServerEvents {

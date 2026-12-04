@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { io, type Socket } from "socket.io-client";
+import Countdown from "../components/Countdown.tsx";
 import type { ClientToServerEvents, PollResults, ServerToClientEvents } from "../types.ts";
 
 type AdminSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
@@ -54,8 +55,10 @@ export default function Animateur() {
     const choices = CHOICE_FIELDS
       .map((field) => String(formData.get(field) ?? "").trim())
       .filter((choice) => choice !== "");
+    const durationField = String(formData.get("duration") ?? "").trim();
+    const duration = durationField === "" ? undefined : Number(durationField);
 
-    socketRef.current?.emit("poll:open", { room, question, choices }, (res) => {
+    socketRef.current?.emit("poll:open", { room, question, choices, duration }, (res) => {
       if (res.ok) {
         form.reset();
         setMessage(`Sondage #${res.data.id} ouvert dans ${res.data.room}`);
@@ -113,6 +116,7 @@ export default function Animateur() {
             autoComplete="off"
           />
         ))}
+        <input name="duration" type="number" min="5" max="3600" placeholder="Durée en secondes (facultatif)" />
         <button type="submit">Ouvrir</button>
       </form>
       {message && <p className="success">{message}</p>}
@@ -123,7 +127,7 @@ export default function Animateur() {
         <p>Aucun sondage.</p>
       ) : (
         <ul className="polls">
-          {polls.map(({ poll, results }) => (
+          {polls.map(({ poll, results, remainingMs }) => (
             <li key={poll.id}>
               <p>
                 <strong>#{poll.id} {poll.room}</strong> : {poll.question}{" "}
@@ -133,6 +137,7 @@ export default function Animateur() {
                   <em>clos</em>
                 )}
               </p>
+              {poll.open && remainingMs !== null && <Countdown remainingMs={remainingMs} />}
               <ul>
                 {poll.choices.map((choice) => (
                   <li key={choice}>{choice} : {results[choice] ?? 0}</li>

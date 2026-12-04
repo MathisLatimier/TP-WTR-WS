@@ -22,3 +22,6 @@ body {
   gap: 8px;
   max-width: 400px;
 }
+.countdown {
+  font-weight: bold;
+}

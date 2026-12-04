@@ -14,6 +14,8 @@ docker compose up --build -d
 
 ## Événements socket.io
 
+`{ poll, results, remainingMs }` : le sondage, le nombre de votes par choix, et le temps restant en millisecondes (`null` sans durée).
+
 | Événement | Sens | Données |
 |-----------|------|---------|
 | connexion `/` | client → serveur | `auth: { pseudo, session }` (`session` : identifiant aléatoire gardé dans `sessionStorage`, permet de reprendre son pseudo après une coupure), refus par `connect_error` : `Pseudo absent`, `Pseudo vide` ou `Le pseudo "…" est déjà pris` |
@@ -29,7 +31,7 @@ docker compose up --build -d
 | `poll:closed` | serveur → salle | `{ poll, results }` : résultats finaux, envoyés à la salle à la clôture, et à un arrivant si le dernier sondage de la salle est clos |
 | connexion `/admin` | client → serveur | `auth: { token }`, comparé à la variable d'environnement `ADMIN_TOKEN`, refus par `connect_error` : `Token absent` ou `Token invalide` |
 | `room:list` (`/admin`) | serveur → animateur | `string[]` : les salles, envoyées à la connexion |
-| `poll:open` (`/admin`) | animateur → serveur | `{ room, question, choices }` (2 à 4 choix), ack `{ ok: true, data: Poll }` ou `{ ok: false, error }` : salle inconnue, question vide, nombre de choix, choix vide ou en double, sondage déjà ouvert dans la salle |
+| `poll:open` (`/admin`) | animateur → serveur | `{ room, question, choices, duration? }` (2 à 4 choix, durée facultative en secondes entre 5 et 3600 : le serveur clôt le sondage seul à la fin), ack `{ ok: true, data: Poll }` ou `{ ok: false, error }` : salle inconnue, question vide, nombre de choix, choix vide ou en double, durée invalide, sondage déjà ouvert dans la salle |
 | `poll:close` (`/admin`) | animateur → serveur | `room: string`, ack `{ ok: true, data: { poll, results } }` ou `{ ok: false, error }` : salle inconnue, aucun sondage ouvert |
 | `poll:list` (`/admin`) | serveur → animateur | `{ poll, results }[]` : tous les sondages, envoyés à la connexion et après chaque ouverture ou clôture |
 
@@ -46,6 +48,6 @@ docker compose up --build -d
 - [x] F9 Résultats en direct
 - [x] F10 Un vote par pseudo et par sondage
 - [x] B1 Reprise après coupure réseau
-- [ ] B2 Durée du sondage
+- [x] B2 Durée du sondage
 - [ ] B3 Présents et votants par salle
 - [ ] B4 Message privé à un participant
