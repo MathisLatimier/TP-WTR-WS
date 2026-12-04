@@ -42,7 +42,7 @@ docker compose up --build -d
 - [x] F7 Sondage reçu par la salle et les arrivants
 - [x] F8 Vote validé avec réponse directe
 - [x] F9 Résultats en direct
-- [ ] F10 Un vote par pseudo et par sondage
+- [x] F10 Un vote par pseudo et par sondage
 - [ ] B1 Reprise après coupure réseau
 - [ ] B2 Durée du sondage
 - [ ] B3 Présents et votants par salle
