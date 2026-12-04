@@ -3,9 +3,11 @@ import { createServer } from "node:http";
 import { Server } from "socket.io";
 import type {
   ClientToServerEvents,
+  InterServerEvents,
   Participant,
   Poll,
   ServerToClientEvents,
+  SocketData,
   Vote,
 } from "./types.ts";
 
@@ -15,6 +17,7 @@ const ADMIN_TOKEN = process.env.ADMIN_TOKEN ?? "";
 const ROOMS = ["Salle A", "Salle B", "Salle C"];
 
 const participants = new Map<Participant["pseudo"], Participant>();
+const connected = new Set<Participant["pseudo"]>();
 const polls: Poll[] = [];
 const votes: Vote[] = [];
 
@@ -24,15 +27,37 @@ app.get("/health", (_req, res) => {
 });
 
 const httpServer = createServer(app);
-const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
+const io = new Server<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>(httpServer, {
   cors: { origin: "*" },
 });
 
+io.use((socket, next) => {
+  const pseudo: unknown = socket.handshake.auth.pseudo;
+  if (typeof pseudo !== "string") {
+    return next(new Error("Pseudo absent"));
+  }
+  const trimmed = pseudo.trim();
+  if (trimmed === "") {
+    return next(new Error("Pseudo vide"));
+  }
+  if (connected.has(trimmed)) {
+    return next(new Error(`Le pseudo "${trimmed}" est déjà pris`));
+  }
+  socket.data.pseudo = trimmed;
+  next();
+});
+
 io.on("connection", (socket) => {
-  console.log(`[participant] connexion ${socket.id}`);
+  const { pseudo } = socket.data;
+  connected.add(pseudo);
+  if (!participants.has(pseudo)) {
+    participants.set(pseudo, { pseudo, room: null });
+  }
+  console.log(`[participant] connexion ${pseudo} (${socket.id})`);
 
   socket.on("disconnect", (reason) => {
-    console.log(`[participant] déconnexion ${socket.id} (${reason})`);
+    connected.delete(pseudo);
+    console.log(`[participant] déconnexion ${pseudo} (${reason})`);
   });
 });
 

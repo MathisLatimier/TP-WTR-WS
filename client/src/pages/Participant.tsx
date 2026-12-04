@@ -8,7 +8,7 @@ export default function Participant() {
   const socketRef = useRef<Socket | null>(null);
 
   useEffect(() => {
-    if (!pseudo) return;
+    if (pseudo === null) return;
     const socket = io({ auth: { pseudo } });
     socketRef.current = socket;
 
@@ -29,10 +29,10 @@ export default function Participant() {
   }, [pseudo]);
 
   function login(formData: FormData) {
-    setPseudo(String(formData.get("pseudo") ?? "").trim());
+    setPseudo(String(formData.get("pseudo") ?? ""));
   }
 
-  if (!pseudo) {
+  if (pseudo === null) {
     return (
       <main>
         <h1>Sondages en direct</h1>

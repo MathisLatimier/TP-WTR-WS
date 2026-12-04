@@ -16,12 +16,12 @@ docker compose up --build -d
 
 | Événement | Sens | Données |
 |-----------|------|---------|
-| connexion `/` | client → serveur | `auth: { pseudo }` |
+| connexion `/` | client → serveur | `auth: { pseudo }`, refus par `connect_error` : `Pseudo absent`, `Pseudo vide` ou `Le pseudo "…" est déjà pris` |
 | connexion `/admin` | client → serveur | `auth: { token }` |
 
 ## Avancement
 
-- [ ] F1 Pseudo contrôlé à la connexion
+- [x] F1 Pseudo contrôlé à la connexion
 - [ ] F2 3 salles, une seule à la fois
 - [ ] F3 Liste des présents
 - [ ] F4 Espace animateur protégé par token
